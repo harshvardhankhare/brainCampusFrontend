@@ -8,6 +8,8 @@ import {
   FaCalendarAlt,
   FaArrowRight,
   FaCheckCircle,
+  FaChevronLeft,
+  FaChevronRight,
 } from "react-icons/fa";
 import api from "../../../api/axios";
 import "./AcademicSetup.css";
@@ -33,6 +35,10 @@ interface Subject {
   code: string;
 }
 
+const PAGE_SIZE = 10;
+const getPageItems = <T,>(payload: any): T[] =>
+  Array.isArray(payload) ? payload : Array.isArray(payload?.content) ? payload.content : [];
+
 const AcademicSetup = () => {
   const navigate = useNavigate();
 
@@ -42,7 +48,16 @@ const AcademicSetup = () => {
   // Data State
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [pageClasses, setPageClasses] = useState<SchoolClass[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [classesPage, setClassesPage] = useState(0);
+  const [subjectsPage, setSubjectsPage] = useState(0);
+  const [classesTotalPages, setClassesTotalPages] = useState(0);
+  const [classesTotalElements, setClassesTotalElements] = useState(0);
+  const [subjectsTotalPages, setSubjectsTotalPages] = useState(0);
+  const [subjectsTotalElements, setSubjectsTotalElements] = useState(0);
+  const [loadingLists, setLoadingLists] = useState(false);
+  const [pageRefreshKey, setPageRefreshKey] = useState(0);
 
   // Filter State
   const [selectedYear, setSelectedYear] = useState("");
@@ -72,10 +87,9 @@ const AcademicSetup = () => {
   const fetchAllData = async () => {
     try {
       setLoading(true);
-      const [yearsRes, classesRes, subjectsRes] = await Promise.all([
+      const [yearsRes, classesRes] = await Promise.all([
         api.get("/academic-years"),
-        api.get("/classes"),
-        api.get("/subjects"),
+        api.get("/classes", { params: { page: 0, size: 100 } }),
       ]);
 
       const yearsList = yearsRes.data.data || [];
@@ -90,8 +104,18 @@ const AcademicSetup = () => {
         setActiveTab("classes");
       }
 
-      setClasses(classesRes.data.data || []);
-      setSubjects(subjectsRes.data.data || []);
+      const classesData = classesRes.data.data || {};
+      let allClasses = getPageItems<SchoolClass>(classesData);
+      const remainingPages = Number(classesData.totalPages || 1);
+      if (remainingPages > 1) {
+        const laterPages = await Promise.all(
+          Array.from({ length: remainingPages - 1 }, (_, index) =>
+            api.get("/classes", { params: { page: index + 1, size: 100 } })
+          )
+        );
+        allClasses = allClasses.concat(...laterPages.map((response) => getPageItems<SchoolClass>(response.data.data)));
+      }
+      setClasses(allClasses);
     } catch (err) {
       console.error("Failed to load data:", err);
       setError("Failed to load academic data. Please refresh.");
@@ -103,6 +127,52 @@ const AcademicSetup = () => {
   useEffect(() => {
     fetchAllData();
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchClassesPage = async () => {
+      setLoadingLists(true);
+      try {
+        const response = await api.get("/classes", {
+          params: { academicYear: selectedYear || undefined, page: classesPage, size: PAGE_SIZE },
+        });
+        if (cancelled) return;
+        const pageData = response.data.data || {};
+        const content = getPageItems<SchoolClass>(pageData);
+        setPageClasses(content);
+        setClassesTotalPages(pageData.totalPages ?? (content.length ? 1 : 0));
+        setClassesTotalElements(pageData.totalElements ?? content.length);
+      } catch (err) {
+        if (!cancelled) console.error("Failed to load classes page:", err);
+      } finally {
+        if (!cancelled) setLoadingLists(false);
+      }
+    };
+    fetchClassesPage();
+    return () => { cancelled = true; };
+  }, [selectedYear, classesPage, pageRefreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchSubjectsPage = async () => {
+      setLoadingLists(true);
+      try {
+        const response = await api.get("/subjects", { params: { page: subjectsPage, size: PAGE_SIZE } });
+        if (cancelled) return;
+        const pageData = response.data.data || {};
+        const content = getPageItems<Subject>(pageData);
+        setSubjects(content);
+        setSubjectsTotalPages(pageData.totalPages ?? (content.length ? 1 : 0));
+        setSubjectsTotalElements(pageData.totalElements ?? content.length);
+      } catch (err) {
+        if (!cancelled) console.error("Failed to load subjects page:", err);
+      } finally {
+        if (!cancelled) setLoadingLists(false);
+      }
+    };
+    fetchSubjectsPage();
+    return () => { cancelled = true; };
+  }, [subjectsPage, pageRefreshKey]);
 
   // =========================================================
   // Handlers
@@ -153,8 +223,9 @@ const AcademicSetup = () => {
         academicYear: selectedYear,
       });
 
-      const res = await api.get("/classes");
-      setClasses(res.data.data || []);
+      fetchAllData();
+      setPageRefreshKey((key) => key + 1);
+      setClassesPage(0);
       setClassForm({ name: "", section: "" });
       showSuccess(`Class ${classForm.name} (${classForm.section}) created!`);
     } catch (err: any) {
@@ -174,8 +245,8 @@ const AcademicSetup = () => {
         code: subjectForm.code.trim().toUpperCase(),
       });
 
-      const res = await api.get("/subjects");
-      setSubjects(res.data.data || []);
+      setPageRefreshKey((key) => key + 1);
+      setSubjectsPage(0);
       setSubjectForm({ name: "", code: "" });
       showSuccess(`Subject "${subjectForm.name}" created!`);
     } catch (err: any) {
@@ -210,7 +281,30 @@ const AcademicSetup = () => {
   };
 
   // Derived lists for dropdowns
-  const filteredClasses = classes.filter((c) => !selectedYear || c.academicYear === selectedYear);
+  const filteredClasses = pageClasses.filter((c) => !selectedYear || c.academicYear === selectedYear);
+
+  const getPageNumbers = (page: number, totalPages: number) => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index);
+    const pages: (number | string)[] = [0];
+    if (page > 2) pages.push("...");
+    for (let index = Math.max(1, page - 1); index <= Math.min(totalPages - 2, page + 1); index++) pages.push(index);
+    if (page < totalPages - 3) pages.push("...");
+    pages.push(totalPages - 1);
+    return pages;
+  };
+
+  const renderPagination = (page: number, totalPages: number, total: number, setPage: (page: number) => void) => total > 0 && (
+    <div className="setup-list-pagination">
+      <span>Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total}</span>
+      {totalPages > 1 && <div className="setup-page-controls">
+        <button type="button" onClick={() => setPage(0)} disabled={page === 0} aria-label="First page">«</button>
+        <button type="button" onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0} aria-label="Previous page"><FaChevronLeft /></button>
+        {getPageNumbers(page, totalPages).map((number, index) => number === "..." ? <span key={`ellipsis-${index}`}>…</span> : <button type="button" key={number} className={page === number ? "active" : ""} onClick={() => setPage(number as number)} aria-current={page === number ? "page" : undefined}>{(number as number) + 1}</button>)}
+        <button type="button" onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1} aria-label="Next page"><FaChevronRight /></button>
+        <button type="button" onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1} aria-label="Last page">»</button>
+      </div>}
+    </div>
+  );
   
   const fromYearClasses = classes.filter(c => c.academicYear === academicYears.find(y => y.id === Number(promoForm.fromAcademicYearId))?.name);
   const toYearClasses = classes.filter(c => c.academicYear === academicYears.find(y => y.id === Number(promoForm.toAcademicYearId))?.name);
@@ -348,7 +442,7 @@ const AcademicSetup = () => {
             <div className="panel-header">
               <div className="year-filter">
                 <label>Academic Year:</label>
-                <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                <select value={selectedYear} onChange={(e) => { setSelectedYear(e.target.value); setClassesPage(0); }}>
                   {academicYears.map((y) => (
                     <option key={y.id} value={y.name}>{y.name}</option>
                   ))}
@@ -358,9 +452,11 @@ const AcademicSetup = () => {
 
             <div className="split-layout">
               <div className="list-card">
-                <h3>Existing Classes ({filteredClasses.length})</h3>
+                <h3>Existing Classes ({classesTotalElements})</h3>
                 <div className="item-list">
-                  {filteredClasses.length === 0 ? (
+                  {loadingLists ? (
+                    <p className="empty-text">Loading classes...</p>
+                  ) : filteredClasses.length === 0 ? (
                     <p className="empty-text">No classes found for {selectedYear}.</p>
                   ) : (
                     filteredClasses.map((c) => (
@@ -373,6 +469,7 @@ const AcademicSetup = () => {
                     ))
                   )}
                 </div>
+                {renderPagination(classesPage, classesTotalPages, classesTotalElements, setClassesPage)}
               </div>
 
               <div className="form-card">
@@ -416,9 +513,11 @@ const AcademicSetup = () => {
           <div className="tab-panel animate-fade">
             <div className="split-layout">
               <div className="list-card">
-                <h3>Existing Subjects ({subjects.length})</h3>
+                <h3>Existing Subjects ({subjectsTotalElements})</h3>
                 <div className="item-list">
-                  {subjects.length === 0 ? (
+                  {loadingLists ? (
+                    <p className="empty-text">Loading subjects...</p>
+                  ) : subjects.length === 0 ? (
                     <p className="empty-text">No subjects found.</p>
                   ) : (
                     subjects.map((s) => (
@@ -431,6 +530,7 @@ const AcademicSetup = () => {
                     ))
                   )}
                 </div>
+                {renderPagination(subjectsPage, subjectsTotalPages, subjectsTotalElements, setSubjectsPage)}
               </div>
 
               <div className="form-card">

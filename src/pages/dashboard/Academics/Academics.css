@@ -138,6 +138,7 @@
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 1.5rem;
+  align-items: stretch;
 }
 
 @media (max-width: 992px) {
@@ -148,6 +149,8 @@
 
 .class-list-wrapper,
 .exam-list-wrapper {
+  min-width: 0;
+  box-sizing: border-box;
   background: #ffffff;
   border-radius: 12px;
   padding: 1.25rem 1.5rem;
@@ -294,3 +297,35 @@
   transform: translateY(-1px);
   box-shadow: 0 8px 22px rgba(99, 102, 241, 0.35);
 }
+
+.academic-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
+.academic-pagination > div { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
+.academic-pagination label { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.academic-pagination select { padding: 0.35rem 0.5rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #374151; }
+.academic-pagination .pagination-controls button.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+.academic-pagination .pagination-controls button { padding: 0; }
+.academic-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  cursor: pointer;
+}
+.academic-pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
