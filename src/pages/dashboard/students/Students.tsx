@@ -291,7 +291,7 @@ const Students: React.FC = () => {
           <button
             type="button"
             className="student-action-btn"
-            onClick={() => navigate("/dashboard/students/attendance-register")}
+            onClick={() => navigate("/dashboard/attendance")}
           >
             <ClipboardCheck size={16} /> Attendance Register
           </button>
