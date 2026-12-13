@@ -119,7 +119,7 @@ export default function Attendance() {
       <div className="attendance-date-chip"><CalendarDays size={17} /><span>{date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Choose a date"}</span></div>
     </header>
 
-    <div className="attendance-view-toggle" aria-label="Attendance views"><button className="active">Daily register</button><button onClick={() => navigate(`/dashboard/attendance/monthly?yearId=${yearId}&sectionId=${sectionId}&month=${month}`)}>Monthly class view <ArrowRight size={14}/></button></div>
+    <div className="attendance-view-toggle" aria-label="Attendance views"><button className="active">Daily register</button><button onClick={() => navigate(`/dashboard/attendance/monthly?yearId=${yearId}&sectionId=${sectionId}&month=${month}`)}>Monthly class view <ArrowRight size={14} /></button></div>
 
     <section className="attendance-filters">
       <div className="attendance-filter-label"><span><b>1</b> Choose a class and date</span><small>Pick the class register you are taking today.</small></div>
