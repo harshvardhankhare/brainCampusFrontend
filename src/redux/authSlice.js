@@ -2,6 +2,9 @@ import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
   user: null,
+  studentDetails: null,
+  studentDetailsLoading: false,
+  studentDetailsError: "",
   loading: false,
   initialized: false,
 };
@@ -16,8 +19,24 @@ const authSlice = createSlice({
       state.user = action.payload;
     },
 
+    setStudentDetails: (state, action) => {
+      state.studentDetails = action.payload;
+      state.studentDetailsError = "";
+    },
+
+    setStudentDetailsLoading: (state, action) => {
+      state.studentDetailsLoading = action.payload;
+    },
+
+    setStudentDetailsError: (state, action) => {
+      state.studentDetailsError = action.payload;
+    },
+
     clearUser: (state) => {
       state.user = null;
+      state.studentDetails = null;
+      state.studentDetailsLoading = false;
+      state.studentDetailsError = "";
     },
 
     setLoading: (state, action) => {
@@ -32,6 +51,9 @@ const authSlice = createSlice({
 
 export const {
   setUser,
+  setStudentDetails,
+  setStudentDetailsLoading,
+  setStudentDetailsError,
   clearUser,
   setLoading,
   setInitialized,

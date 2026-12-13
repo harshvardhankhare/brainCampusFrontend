@@ -1,15 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { BookOpen, CreditCard, GraduationCap, LogOut, Menu, UserRound, X } from "lucide-react";
+import api from "../../api/axios";
 import "./StudentLayout.css";
 
 const StudentLayout = () => {
-  const { user } = useSelector((state: any) => state.auth);
+  const { user, studentDetails } = useSelector((state: any) => state.auth);
   const [menuOpen, setMenuOpen] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "Student";
+  const displayName = [studentDetails?.firstName || user?.firstName, studentDetails?.lastName || user?.lastName].filter(Boolean).join(" ") || user?.email || "Student";
+
+  useEffect(() => {
+    if (studentDetails) return;
+    let active = true;
+    dispatch({ type: "auth/setStudentDetailsLoading", payload: true });
+    dispatch({ type: "auth/setStudentDetailsError", payload: "" });
+
+    api.get("/students/me")
+      .then((response) => {
+        if (active) dispatch({ type: "auth/setStudentDetails", payload: response.data.data });
+      })
+      .catch((requestError) => {
+        if (active) dispatch({
+          type: "auth/setStudentDetailsError",
+          payload: requestError.response?.data?.message || "We couldn't load your student details.",
+        });
+      })
+      .finally(() => {
+        dispatch({ type: "auth/setStudentDetailsLoading", payload: false });
+      });
+
+    return () => { active = false; };
+  }, [dispatch, studentDetails]);
 
   const signOut = () => {
     localStorage.removeItem("token");

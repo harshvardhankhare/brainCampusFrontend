@@ -37,7 +37,11 @@
 .student-profile-main p { margin: 0; color: #89958f; font-size: .8rem; }
 .student-status { display: inline-flex; align-items: center; gap: .4rem; margin: 1.3rem 0 0 auto; padding: .4rem .65rem; border-radius: 99px; background: #edf7f0; color: #438062; font-size: .7rem; font-weight: 700; }
 .student-status i { width: 6px; height: 6px; border-radius: 50%; background: #55a773; }
+.student-status.inactive { background: #f7ece9; color: #a34b40; }
+.student-status.inactive i { background: #c5685d; }
 .student-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 1.6rem; border-top: 1px solid #edf1ee; background: #edf1ee; }
+.student-profile-message { padding: .75rem 1.25rem; border-top: 1px solid #edf1ee; color: #71817c; font-size: .8rem; }
+.student-profile-error { background: #fff8f6; color: #a34b40; }
 .student-profile-field { display: flex; align-items: center; gap: .75rem; min-height: 76px; padding: .75rem 1.25rem; background: #fff; }
 .student-field-icon { display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border-radius: .65rem; background: #f1f6f2; color: #52806a; }
 .student-profile-field div { display: grid; gap: .25rem; min-width: 0; }

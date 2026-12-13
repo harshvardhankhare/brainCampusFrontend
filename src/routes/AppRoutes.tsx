@@ -26,7 +26,9 @@ import Settings from '../pages/dashboard/settings/Settings';
 import AddStudent from '../pages/dashboard/students/AddStudent';
 import AcademicSetup from '../pages/dashboard/Academics/AcademicSetup';
 import StudentLayout from '../components/layouts/StudentLayout';
-import { StudentHome, StudentProfile, StudentFees } from '../pages/student/StudentPages';
+import StudentHome from '../pages/student/components/StudentOverview';
+import StudentProfile from '../pages/student/components/StudentProfile';
+import StudentFees from '../pages/student/components/StudentFees';
 const AppRoutes = () => {
   return (
     <Routes>
