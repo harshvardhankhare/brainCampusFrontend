@@ -1,55 +1,110 @@
-// Navbar.jsx
-import { useState } from "react";
-import { FaSearch, FaBell, FaCog } from "react-icons/fa";
-import "./Navbar.css";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { Menu, Search, Bell, Settings } from "lucide-react";
+import "./Navbar.css";
 
-const Navbar = ({ onToggle, isCollapsed }) => {
+interface NavbarProps {
+  onToggle: () => void;
+  isSidebarOpen: boolean;
+  notificationCount?: number;
+}
+
+// "/dashboard/students/42" -> "Students"; falls back to "Dashboard"
+const getPageTitle = (pathname: string): string => {
+  const segment = pathname
+    .split("/")
+    .filter(Boolean)
+    .filter((s) => !/^\d+$|^[0-9a-f-]{32,}$/i.test(s)) // skip ids / uuids
+    .pop();
+  if (!segment) return "Dashboard";
+  return segment
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+};
+
+const Navbar = ({ onToggle, isSidebarOpen, notificationCount = 0 }: NavbarProps) => {
   const [searchQuery, setSearchQuery] = useState("");
- const { user } = useSelector((state) => state.auth);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { pathname } = useLocation();
+  const { user } = useSelector((state: any) => state.auth); // swap `any` for your RootState
+
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const initials =
+    `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase() || "U";
+
+  // Ctrl/Cmd + K focuses search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <header className="navbar">
       <div className="navbar-left">
-        {/* Hamburger – visible only when sidebar is collapsed */}
-        {isCollapsed && (
-          <button className="hamburger-btn" onClick={onToggle} aria-label="Open sidebar">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
+        {/* Only shown when the sidebar is closed; the X inside the sidebar closes it */}
+        {!isSidebarOpen && (
+          <button
+            type="button"
+            className="hamburger-btn"
+            onClick={onToggle}
+            aria-label="Open sidebar"
+          >
+            <Menu size={20} strokeWidth={1.75} />
           </button>
         )}
-        <h1 className="page-title">Dashboard</h1>
+        <div className="navbar-title">{getPageTitle(pathname)}</div>
       </div>
 
       <div className="navbar-right">
-        <div className="search-wrapper">
-          <FaSearch className="navbar-search-icon" />
+        <div className="search-wrapper" role="search">
+          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           <input
-            type="text"
-            placeholder="Search..."
+            ref={searchRef}
+            type="search"
+            placeholder="Search students, classes..."
+            aria-label="Search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
           />
+          {!searchQuery && <kbd className="search-kbd">Ctrl K</kbd>}
         </div>
 
         <div className="navbar-actions">
-          <button className="icon-btn" aria-label="Notifications">
-            <FaBell />
-            <span className="badge-dot">3</span>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={
+              notificationCount > 0
+                ? `Notifications, ${notificationCount} unread`
+                : "Notifications"
+            }
+          >
+            <Bell size={18} strokeWidth={1.75} />
+            {notificationCount > 0 && (
+              <span className="badge" aria-hidden="true">
+                {notificationCount > 9 ? "9+" : notificationCount}
+              </span>
+            )}
           </button>
-          <button className="icon-btn" aria-label="Settings">
-            <FaCog />
+
+          <button type="button" className="icon-btn" aria-label="Settings">
+            <Settings size={18} strokeWidth={1.75} />
           </button>
+
           <div className="user-profile">
-            <img
-              src={`https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=6366f1&color=fff&size=40`}
-              alt="User"
-              className="user-avatar-nav"
-            />
-            <span className="user-name-nav">{user?.firstName+" "+user?.lastName}</span>
+            <div className="user-avatar-nav" aria-hidden="true">
+              {initials}
+            </div>
+            {fullName && <span className="user-name-nav">{fullName}</span>}
           </div>
         </div>
       </div>

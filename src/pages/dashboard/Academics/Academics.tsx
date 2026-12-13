@@ -1,20 +1,23 @@
-import React, { useEffect, useState, useMemo, ChangeEvent, FormEvent } from "react";
+import React, { useEffect, useMemo, useState, ChangeEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  FaBookOpen,
-  FaUsers,
-  FaChalkboardTeacher,
-  FaCalendarAlt,
-  FaPlus,
-  FaEye,
-  FaTimes,
-  FaChevronLeft,
-  FaChevronRight,
-  FaUserGraduate,
-  FaLink,
-} from "react-icons/fa";
+  GraduationCap,
+  Users,
+  School,
+  BookOpen,
+  CalendarDays,
+  Link2,
+  Settings2,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  type LucideIcon,
+} from "lucide-react";
 import api from "../../../api/axios";
 import "./Academics.css";
-import { useNavigate } from "react-router-dom";
+
 interface AcademicYear {
   id: number;
   name: string;
@@ -57,6 +60,9 @@ interface GroupedClass {
   subjects: string[];
 }
 
+/* ---------- helpers ---------- */
+
+// Accepts a plain array or a Spring-style page ({ content: [...] }); anything else -> []
 const getPageItems = <T,>(payload: any): T[] =>
   Array.isArray(payload) ? payload : Array.isArray(payload?.content) ? payload.content : [];
 
@@ -65,41 +71,177 @@ const getCount = (counts: any, ...keys: string[]) => {
   return Number(value) || 0;
 };
 
+// "2026-12-20" -> "20 Dec 2026" (parsed as a local date, so no time-zone shift)
+const formatDate = (value?: string) => {
+  if (!value) return "";
+  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return value;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(y, m - 1, d));
+};
+
+const getPageNumbers = (page: number, totalPages: number): (number | string)[] => {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i);
+  const pages: (number | string)[] = [0];
+  if (page > 2) pages.push("...");
+  for (let i = Math.max(1, page - 1); i <= Math.min(totalPages - 2, page + 1); i++) pages.push(i);
+  if (page < totalPages - 3) pages.push("...");
+  pages.push(totalPages - 1);
+  return pages;
+};
+
+/* ---------- small components ---------- */
+
+interface PaginationProps {
+  page: number;
+  totalPages: number;
+  total: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+}
+
+const Pagination = ({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: PaginationProps) => {
+  if (total <= 0) return null;
+
+  const from = page * pageSize + 1;
+  const to = Math.min((page + 1) * pageSize, total);
+
+  return (
+    <div className="acad-pager">
+      <span className="acad-pager-info">
+        Showing {from}–{to} of {total}
+      </span>
+
+      <label className="acad-pager-size">
+        Rows per page
+        <select
+          value={pageSize}
+          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+        >
+          {[10, 25, 50, 100].map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {totalPages > 1 && (
+        <div className="acad-pager-controls">
+          <button
+            type="button"
+            onClick={() => onPageChange(0)}
+            disabled={page === 0}
+            aria-label="First page"
+          >
+            <ChevronsLeft size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(Math.max(0, page - 1))}
+            disabled={page === 0}
+            aria-label="Previous page"
+          >
+            <ChevronLeft size={16} />
+          </button>
+
+          {getPageNumbers(page, totalPages).map((number, index) =>
+            number === "..." ? (
+              <span key={`ellipsis-${index}`} className="acad-pager-ellipsis">
+                …
+              </span>
+            ) : (
+              <button
+                type="button"
+                key={number}
+                className={page === number ? "active" : ""}
+                onClick={() => onPageChange(number as number)}
+                aria-current={page === number ? "page" : undefined}
+              >
+                {(number as number) + 1}
+              </button>
+            )
+          )}
+
+          <button
+            type="button"
+            onClick={() => onPageChange(Math.min(totalPages - 1, page + 1))}
+            disabled={page >= totalPages - 1}
+            aria-label="Next page"
+          >
+            <ChevronRight size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(totalPages - 1)}
+            disabled={page >= totalPages - 1}
+            aria-label="Last page"
+          >
+            <ChevronsRight size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const SkeletonRows = ({ count = 4 }: { count?: number }) => (
+  <>
+    {Array.from({ length: count }).map((_, i) => (
+      <div className="acad-row" key={i} aria-hidden="true">
+        <div className="acad-skeleton" style={{ width: "40%", height: 14 }} />
+        <div className="acad-skeleton" style={{ width: "70%", height: 12, marginTop: 10 }} />
+      </div>
+    ))}
+  </>
+);
+
+/* ---------- page ---------- */
+
 const Academics: React.FC = () => {
-  const [pageSize, setPageSize] = useState(10);
   const navigate = useNavigate();
+
+  const [pageSize, setPageSize] = useState(10);
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
+  const [yearsLoaded, setYearsLoaded] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>("");
 
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [classSubjects, setClassSubjects] = useState<ClassSubject[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
+
   const [classesPage, setClassesPage] = useState(0);
   const [examsPage, setExamsPage] = useState(0);
   const [classesTotalPages, setClassesTotalPages] = useState(0);
   const [classesTotalElements, setClassesTotalElements] = useState(0);
   const [examsTotalPages, setExamsTotalPages] = useState(0);
   const [examsTotalElements, setExamsTotalElements] = useState(0);
+
   const [dashboardCounts, setDashboardCounts] = useState<Record<string, number>>({});
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [showAddClassModal, setShowAddClassModal] = useState<boolean>(false);
-  const [showAddSubjectModal, setShowAddSubjectModal] = useState<boolean>(false);
-  const [submittingModal, setSubmittingModal] = useState<boolean>(false);
-  const [classForm, setClassForm] = useState({
-    name: "",
-    section: "",
-  });
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [loadingExams, setLoadingExams] = useState(true);
+  const [loadingCounts, setLoadingCounts] = useState(true);
 
-  const [subjectForm, setSubjectForm] = useState({
-    name: "",
-    code: "",
-  });
+  /* ----- academic years (once) ----- */
   useEffect(() => {
     const fetchYears = async () => {
       try {
         const response = await api.get("/academic-years");
-        const yearsList: AcademicYear[] = response.data.data || [];
+        const yearsList = getPageItems<AcademicYear>(response.data?.data);
         setAcademicYears(yearsList);
 
         if (yearsList.length > 0) {
@@ -108,215 +250,238 @@ const Academics: React.FC = () => {
         }
       } catch (err) {
         console.error("Failed to fetch academic years:", err);
+      } finally {
+        setYearsLoaded(true);
       }
     };
 
     fetchYears();
   }, []);
-  const fetchAcademicsData = async () => {
-    try {
-      setLoading(true);
 
-      const [
-        classesRes,
-        classSubjectsRes,
-        examsRes,
-      ] = await Promise.all([
-        api.get("/classes", { params: { academicYear: selectedYear || undefined, page: classesPage, size: pageSize } }),
-        api.get("/class-subjects"),
-        api.get("/exams", { params: { academicYear: selectedYear || undefined, page: examsPage, size: pageSize } }),
-      ]);
-      const classesData = classesRes.data.data || {};
-      const examsData = examsRes.data.data || {};
-      const classesItems = getPageItems<SchoolClass>(classesData);
-      const examsItems = getPageItems<Exam>(examsData);
-      const classSubjectItems = getPageItems<ClassSubject>(classSubjectsRes.data.data);
-      setClasses(classesItems);
-      setClassesTotalPages(classesData.totalPages ?? (classesItems.length ? 1 : 0));
-      setClassesTotalElements(classesData.totalElements ?? classesItems.length);
-      setClassSubjects(classSubjectItems);
-      setExams(examsItems);
-      setExamsTotalPages(examsData.totalPages ?? (examsItems.length ? 1 : 0));
-      setExamsTotalElements(examsData.totalElements ?? examsItems.length);
-    } catch (err) {
-      console.error("Failed to load academics data:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchDashboardCounts = async () => {
-    try {
-      const response = await api.get("/management/dashboard/counts");
-      setDashboardCounts(response.data.data || {});
-    } catch (err) {
-      console.error("Failed to load dashboard counts:", err);
-    }
-  };
-
+  /* ----- classes (paged, per year) ----- */
   useEffect(() => {
-    fetchAcademicsData();
-  }, [selectedYear, classesPage, examsPage, pageSize]);
+    if (!yearsLoaded) return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        setLoadingClasses(true);
+        const response = await api.get("/classes", {
+          params: { academicYear: selectedYear || undefined, page: classesPage, size: pageSize },
+        });
+        if (cancelled) return;
+
+        const data = response.data?.data || {};
+        const items = getPageItems<SchoolClass>(data);
+        setClasses(items);
+        setClassesTotalPages(data.totalPages ?? (items.length ? 1 : 0));
+        setClassesTotalElements(data.totalElements ?? items.length);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load classes:", err);
+          setClasses([]);
+          setClassesTotalPages(0);
+          setClassesTotalElements(0);
+        }
+      } finally {
+        if (!cancelled) setLoadingClasses(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [yearsLoaded, selectedYear, classesPage, pageSize, refreshKey]);
+
+  /* ----- class-subject assignments ----- */
   useEffect(() => {
-    fetchDashboardCounts();
-  }, []);
-  const filteredClasses = useMemo(() => {
-    return classes.filter(
-      (c) => !selectedYear || c.academicYear === selectedYear
-    );
-  }, [classes, selectedYear]);
+    if (!yearsLoaded) return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const response = await api.get("/class-subjects");
+        if (!cancelled) setClassSubjects(getPageItems<ClassSubject>(response.data?.data));
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load class subjects:", err);
+          setClassSubjects([]);
+        }
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [yearsLoaded, refreshKey]);
+
+  /* ----- exams (paged, per year) ----- */
+  useEffect(() => {
+    if (!yearsLoaded) return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        setLoadingExams(true);
+        const response = await api.get("/exams", {
+          params: { academicYear: selectedYear || undefined, page: examsPage, size: pageSize },
+        });
+        if (cancelled) return;
+
+        const data = response.data?.data || {};
+        const items = getPageItems<Exam>(data);
+        setExams(items);
+        setExamsTotalPages(data.totalPages ?? (items.length ? 1 : 0));
+        setExamsTotalElements(data.totalElements ?? items.length);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load exams:", err);
+          setExams([]);
+          setExamsTotalPages(0);
+          setExamsTotalElements(0);
+        }
+      } finally {
+        if (!cancelled) setLoadingExams(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [yearsLoaded, selectedYear, examsPage, pageSize, refreshKey]);
+
+  /* ----- dashboard counts ----- */
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        setLoadingCounts(true);
+        const response = await api.get("/management/dashboard/counts");
+        if (!cancelled) setDashboardCounts(response.data?.data || {});
+      } catch (err) {
+        console.error("Failed to load dashboard counts:", err);
+      } finally {
+        if (!cancelled) setLoadingCounts(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  /* ----- derived data ----- */
   const groupedClasses = useMemo<GroupedClass[]>(() => {
-    return filteredClasses.map((cls) => {
-      const assignedSubjects = classSubjects.filter((cs) =>
-        String(cs.classId) === String(cls.id) ||
-        (cs.className === cls.name && cs.section === cls.section && (!selectedYear || cs.academicYear === selectedYear))
-      );
-      return {
-        id: cls.id,
-        name: cls.name,
-        section: cls.section,
-        subjects: Array.from(new Set(assignedSubjects.map((cs) => cs.subjectName))).sort(),
-      };
-    });
-  }, [filteredClasses, classSubjects, selectedYear]);
+    return classes
+      .filter((c) => !selectedYear || c.academicYear === selectedYear)
+      .map((cls) => {
+        const assignedSubjects = classSubjects.filter(
+          (cs) =>
+            String(cs.classId) === String(cls.id) ||
+            (cs.className === cls.name &&
+              cs.section === cls.section &&
+              (!selectedYear || cs.academicYear === selectedYear))
+        );
+        return {
+          id: cls.id,
+          name: cls.name,
+          section: cls.section,
+          subjects: Array.from(new Set(assignedSubjects.map((cs) => cs.subjectName))).sort(),
+        };
+      });
+  }, [classes, classSubjects, selectedYear]);
+
   const upcomingExams = useMemo(() => {
     return exams
       .filter((exam) => !selectedYear || exam.academicYear === selectedYear)
       .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
   }, [exams, selectedYear]);
-  const stats = useMemo(() => [
-    {
-      label: "Total Students",
-      value: getCount(dashboardCounts, "students", "studentCount", "totalStudents"),
-      icon: FaUserGraduate,
-      color: "#0ea5e9",
-    },
-    {
-      label: "Total Teachers",
-      value: getCount(dashboardCounts, "teachers", "teacherCount", "totalTeachers"),
-      icon: FaUsers,
-      color: "#f59e0b",
-    },
-    {
-      label: "Total Classes",
-      value: getCount(dashboardCounts, "classes", "classCount", "totalClasses"),
-      icon: FaBookOpen,
-      color: "#6366f1",
-    },
-    {
-      label: "Total Subjects",
-      value: getCount(dashboardCounts, "subjects", "subjectCount", "totalSubjects"),
-      icon: FaChalkboardTeacher,
-      color: "#8b5cf6",
-    },
-    {
-      label: "Total Exams",
-      value: getCount(dashboardCounts, "exams", "examCount", "totalExams"),
-      icon: FaCalendarAlt,
-      color: "#10b981",
-    },
-    {
-      label: "Class-Subject Assignments",
-      value: getCount(dashboardCounts, "classSubjectAssignments", "classSubjectCount", "classSubjects", "assignments", "totalClassSubjectAssignments", "totalAssignments"),
-      icon: FaLink,
-      color: "#ec4899",
-    },
-  ], [dashboardCounts]);
-  const classPageCount = classesTotalPages;
-  const examPageCount = examsTotalPages;
-  const visibleClasses = groupedClasses;
-  const visibleExams = upcomingExams;
-  useEffect(() => { setClassesPage(0); setExamsPage(0); }, [selectedYear]);
-  const getPageNumbers = (page: number, totalPages: number) => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i);
-    const pages: (number | string)[] = [0];
-    if (page > 2) pages.push("...");
-    for (let i = Math.max(1, page - 1); i <= Math.min(totalPages - 2, page + 1); i++) pages.push(i);
-    if (page < totalPages - 3) pages.push("...");
-    pages.push(totalPages - 1);
-    return pages;
-  };
-  const renderPagination = (page: number, totalPages: number, total: number, setPage: (page: number) => void) => total > 0 && <div className="academic-pagination">
-    <span>Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, total)} of {total}</span>
-    <label>Rows per page: <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setClassesPage(0); setExamsPage(0); }}>{[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-    {totalPages > 1 && <div className="pagination-controls">
-      <button onClick={() => setPage(0)} disabled={page === 0} aria-label="First page">«</button>
-      <button onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0} aria-label="Previous page"><FaChevronLeft /></button>
-      {getPageNumbers(page, totalPages).map((number, index) => number === "..." ? <span key={`ellipsis-${index}`}>…</span> : <button key={number} className={page === number ? "active" : ""} onClick={() => setPage(number as number)} aria-current={page === number ? "page" : undefined}>{(number as number) + 1}</button>)}
-      <button onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1} aria-label="Next page"><FaChevronRight /></button>
-      <button onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1} aria-label="Last page">»</button>
-    </div>}
-  </div>;
+
+  const stats = useMemo<{ label: string; value: number; icon: LucideIcon }[]>(
+    () => [
+      {
+        label: "Total Students",
+        value: getCount(dashboardCounts, "students", "studentCount", "totalStudents"),
+        icon: GraduationCap,
+      },
+      {
+        label: "Total Teachers",
+        value: getCount(dashboardCounts, "teachers", "teacherCount", "totalTeachers"),
+        icon: Users,
+      },
+      {
+        label: "Total Classes",
+        value: getCount(dashboardCounts, "classes", "classCount", "totalClasses"),
+        icon: School,
+      },
+      {
+        label: "Total Subjects",
+        value: getCount(dashboardCounts, "subjects", "subjectCount", "totalSubjects"),
+        icon: BookOpen,
+      },
+      {
+        label: "Total Exams",
+        value: getCount(dashboardCounts, "exams", "examCount", "totalExams"),
+        icon: CalendarDays,
+      },
+      {
+        label: "Class-Subject Assignments",
+        value: getCount(
+          dashboardCounts,
+          "classSubjectAssignments",
+          "classSubjectCount",
+          "classSubjects",
+          "assignments",
+          "totalClassSubjectAssignments",
+          "totalAssignments"
+        ),
+        icon: Link2,
+      },
+    ],
+    [dashboardCounts]
+  );
+
+  /* ----- handlers ----- */
   const handleYearChange = (e: ChangeEvent<HTMLSelectElement>) => {
     setSelectedYear(e.target.value);
+    setClassesPage(0);
+    setExamsPage(0);
   };
-  const handleAddClassSubmit = async (e: FormEvent) => {
-    e.preventDefault();
 
-    if (!selectedYear) {
-      alert("Please select an academic year first.");
-      return;
-    }
-
-    try {
-      setSubmittingModal(true);
-      await api.post("/classes", {
-        name: classForm.name.trim(),
-        section: classForm.section.trim(),
-        academicYear: selectedYear,
-      });
-
-      alert(`Class ${classForm.name} (${classForm.section}) created successfully!`);
-      setShowAddClassModal(false);
-      setClassForm({ name: "", section: "" });
-      setClassesPage(0);
-      fetchAcademicsData();
-      fetchDashboardCounts();
-    } catch (err: any) {
-      console.error("Failed to create class:", err);
-      alert(err.response?.data?.message || "Failed to create class.");
-    } finally {
-      setSubmittingModal(false);
-    }
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setClassesPage(0);
+    setExamsPage(0);
   };
-  const handleAddSubjectSubmit = async (e: FormEvent) => {
-    e.preventDefault();
 
-    try {
-      setSubmittingModal(true);
-      await api.post("/subjects", {
-        name: subjectForm.name.trim(),
-        code: subjectForm.code.trim().toUpperCase(),
-      });
-
-      alert(`Subject "${subjectForm.name}" created successfully!`);
-      setShowAddSubjectModal(false);
-      setSubjectForm({ name: "", code: "" });
-      fetchDashboardCounts();
-    } catch (err: any) {
-      console.error("Failed to create subject:", err);
-      alert(err.response?.data?.message || "Failed to create subject.");
-    } finally {
-      setSubmittingModal(false);
-    }
-  };
+  const refresh = () => setRefreshKey((key) => key + 1);
+  const refreshing = loadingClasses || loadingExams;
 
   return (
     <div className="academics-page">
-      {/* Header */}
-      <div className="academics-header">
-        <div className="header-left">
-          <h1 className="academics-title">Academics</h1>
-          <div className="year-selector">
-            <label htmlFor="academic-year">Academic Year:</label>
+      {/* ===== Header ===== */}
+      <div className="acad-header">
+        <div className="acad-header-left">
+          <h1 className="acad-title">Academics</h1>
+
+          <div className="acad-year">
+            <label htmlFor="academic-year">Academic Year</label>
             <select
               id="academic-year"
+              className="acad-select"
               value={selectedYear}
               onChange={handleYearChange}
-              disabled={loading || academicYears.length === 0}
+              disabled={!yearsLoaded || academicYears.length === 0}
             >
-              {academicYears.length === 0 ? (
+              {!yearsLoaded ? (
                 <option value="">Loading...</option>
+              ) : academicYears.length === 0 ? (
+                <option value="">No years found</option>
               ) : (
                 academicYears.map((year) => (
                   <option key={year.id} value={year.name}>
@@ -328,267 +493,131 @@ const Academics: React.FC = () => {
           </div>
         </div>
 
-        <div className="header-actions">
         <button
-        className="student-add-btn"
-        onClick={() => navigate("/dashboard/academics/setup")}
+          type="button"
+          className="acad-primary-btn"
+          onClick={() => navigate("/dashboard/academics/setup")}
         >
-        <FaPlus size={14}  /> Manage Classes & Subjects
+          <Settings2 size={16} /> Manage Classes &amp; Subjects
         </button>
-
-        </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="stats-grid">
-        {stats.map((stat, idx) => (
-          <div className="stat-card" key={idx}>
-            <div
-              className="stat-icon"
-              style={{
-                backgroundColor: stat.color + "20",
-                color: stat.color,
-              }}
-            >
-              <stat.icon />
+      {/* ===== Stats ===== */}
+      <div className="acad-stats">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <div className="acad-card acad-stat" key={label}>
+            <div className="acad-stat-icon">
+              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <div className="stat-info">
-              <span className="stat-value">
-                {loading ? "..." : stat.value}
+            <div className="acad-stat-text">
+              <span className="acad-stat-value">
+                {loadingCounts ? "—" : value.toLocaleString("en-IN")}
               </span>
-              <span className="stat-label">{stat.label}</span>
+              <span className="acad-stat-label">{label}</span>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Two-column layout: Classes & Exams */}
-      <div className="academics-grid">
-        {/* Class & Subject List */}
-        <div className="class-list-wrapper">
-          <div className="section-header">
-            <h2>Classes & Subjects ({selectedYear})</h2>
-            <button
-              className="view-all-btn"
-              onClick={fetchAcademicsData}
-              title="Refresh"
-            >
-              Refresh <FaEye />
+      {/* ===== Classes & exams ===== */}
+      <div className="acad-grid">
+        {/* Classes & subjects */}
+        <section className="acad-card acad-panel">
+          <div className="acad-panel-header">
+            <h2>Classes &amp; Subjects{selectedYear ? ` (${selectedYear})` : ""}</h2>
+            <button type="button" className="acad-link-btn" onClick={refresh}>
+              <RefreshCw size={14} className={refreshing ? "is-spinning" : ""} /> Refresh
             </button>
           </div>
 
-          <div className="class-accordion">
-            {loading ? (
-              <p style={{ padding: "1rem", color: "#666" }}>Loading classes...</p>
+          <div className="acad-list">
+            {loadingClasses ? (
+              <SkeletonRows />
             ) : groupedClasses.length === 0 ? (
-              <p style={{ padding: "1rem", color: "#888" }}>
-                No classes found for {selectedYear}. Click <strong>Add Class</strong> to create one.
-              </p>
+              <div className="acad-empty">
+                No classes found{selectedYear ? ` for ${selectedYear}` : ""}. Use{" "}
+                <strong>Manage Classes &amp; Subjects</strong> to create one.
+              </div>
             ) : (
-              visibleClasses.map((cls) => (
-                <div className="class-item" key={cls.id}>
-                  <div className="class-header">
-                    <span className="class-name">{cls.name}</span>
-                    <span className="section-badge">
-                      Section {cls.section}
-                    </span>
+              groupedClasses.map((cls) => (
+                <div className="acad-row" key={cls.id}>
+                  <div className="acad-row-top">
+                    <span className="acad-class-name">{cls.name}</span>
+                    <span className="acad-badge">Section {cls.section}</span>
                   </div>
 
-                  <div className="subject-tags">
+                  <div className="acad-tags">
                     {cls.subjects.length > 0 ? (
-                      cls.subjects.map((sub, i) => (
-                        <span className="subject-tag" key={i}>
+                      cls.subjects.map((sub) => (
+                        <span className="acad-tag" key={sub}>
                           {sub}
                         </span>
                       ))
                     ) : (
-                      <span
-                        style={{
-                          fontSize: "0.85rem",
-                          color: "#999",
-                          fontStyle: "italic",
-                        }}
-                      >
-                        No subjects assigned yet
-                      </span>
+                      <span className="acad-muted">No subjects assigned yet</span>
                     )}
                   </div>
                 </div>
               ))
             )}
           </div>
-          {!loading && renderPagination(classesPage, classPageCount, classesTotalElements, setClassesPage)}
-        </div>
-        <div className="exam-list-wrapper">
-          <div className="section-header">
-            <h2>Upcoming Exams ({selectedYear})</h2>
-            <button
-              className="view-all-btn"
-              onClick={fetchAcademicsData}
-              title="Refresh"
-            >
-              Refresh <FaEye />
+
+          {!loadingClasses && (
+            <Pagination
+              page={classesPage}
+              totalPages={classesTotalPages}
+              total={classesTotalElements}
+              pageSize={pageSize}
+              onPageChange={setClassesPage}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          )}
+        </section>
+
+        {/* Exams */}
+        <section className="acad-card acad-panel">
+          <div className="acad-panel-header">
+            <h2>Upcoming Exams{selectedYear ? ` (${selectedYear})` : ""}</h2>
+            <button type="button" className="acad-link-btn" onClick={refresh}>
+              <RefreshCw size={14} className={refreshing ? "is-spinning" : ""} /> Refresh
             </button>
           </div>
 
-          <div className="exam-list">
-            {loading ? (
-              <p style={{ padding: "1rem", color: "#666" }}>Loading exams...</p>
+          <div className="acad-list">
+            {loadingExams ? (
+              <SkeletonRows />
             ) : upcomingExams.length === 0 ? (
-              <p style={{ padding: "1rem", color: "#888" }}>
-                No exams scheduled for {selectedYear}.
-              </p>
+              <div className="acad-empty">
+                No exams scheduled{selectedYear ? ` for ${selectedYear}` : ""}.
+              </div>
             ) : (
-              visibleExams.map((exam, idx) => (
-                <div className="exam-item" key={idx}>
-                  <div className="exam-info">
-                    <span className="exam-name">{exam.name}</span>
-                    <span className="exam-class">
+              upcomingExams.map((exam) => (
+                <div className="acad-row acad-exam" key={exam.id}>
+                  <div className="acad-exam-info">
+                    <span className="acad-exam-name">{exam.name}</span>
+                    <span className="acad-muted">
                       {exam.className}
                       {exam.section ? ` - Sec ${exam.section}` : ""}
                     </span>
                   </div>
-                  <span className="exam-date">{exam.startDate}</span>
+                  <span className="acad-exam-date">{formatDate(exam.startDate)}</span>
                 </div>
               ))
             )}
           </div>
-          {!loading && renderPagination(examsPage, examPageCount, examsTotalElements, setExamsPage)}
-        </div>
+
+          {!loadingExams && (
+            <Pagination
+              page={examsPage}
+              totalPages={examsTotalPages}
+              total={examsTotalElements}
+              pageSize={pageSize}
+              onPageChange={setExamsPage}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          )}
+        </section>
       </div>
-      {showAddClassModal && (
-        <div
-          className="modal-overlay"
-          onClick={() => setShowAddClassModal(false)}
-        >
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Add New Class</h2>
-              <button
-                className="modal-close-btn"
-                onClick={() => setShowAddClassModal(false)}
-              >
-                <FaTimes />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddClassSubmit} className="modal-form">
-              <div className="form-group">
-                <label>Academic Year</label>
-                <input type="text" value={selectedYear} disabled />
-              </div>
-
-              <div className="form-group">
-                <label>Class Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Class 10 or Grade 5"
-                  value={classForm.name}
-                  onChange={(e) =>
-                    setClassForm({ ...classForm, name: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Section</label>
-                <input
-                  type="text"
-                  placeholder="e.g., A, B, or C"
-                  value={classForm.section}
-                  onChange={(e) =>
-                    setClassForm({ ...classForm, section: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-actions">
-                <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => setShowAddClassModal(false)}
-                  disabled={submittingModal}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="submit-btn"
-                  disabled={submittingModal}
-                >
-                  {submittingModal ? "Creating..." : "Create Class"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {showAddSubjectModal && (
-        <div
-          className="modal-overlay"
-          onClick={() => setShowAddSubjectModal(false)}
-        >
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Add New Subject</h2>
-              <button
-                className="modal-close-btn"
-                onClick={() => setShowAddSubjectModal(false)}
-              >
-                <FaTimes />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSubjectSubmit} className="modal-form">
-              <div className="form-group">
-                <label>Subject Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Mathematics, Physics"
-                  value={subjectForm.name}
-                  onChange={(e) =>
-                    setSubjectForm({ ...subjectForm, name: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Subject Code</label>
-                <input
-                  type="text"
-                  placeholder="e.g., MATH101, PHY201"
-                  value={subjectForm.code}
-                  onChange={(e) =>
-                    setSubjectForm({ ...subjectForm, code: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-actions">
-                <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => setShowAddSubjectModal(false)}
-                  disabled={submittingModal}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="submit-btn"
-                  disabled={submittingModal}
-                >
-                  {submittingModal ? "Creating..." : "Create Subject"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

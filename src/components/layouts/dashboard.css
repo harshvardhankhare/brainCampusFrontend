@@ -1,27 +1,113 @@
-.dashboard-layout{
+/* =========================================================
+   dashboard.css - app shell (uses tokens from theme.css)
+   ========================================================= */
 
-    display:flex;
+.dashboard-layout {
+  --sidebar-width: 260px;
+  --navbar-height: 60px;
+  --ease: 0.25s ease;
 
-    min-height:100vh;
-
-    background:#f8fafc;
+  min-height: 100vh;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
 }
 
-.dashboard-main{
-
-    flex:1;
-
-    margin-left:270px;
-
-    transition:.3s;
+/* ---------- Sidebar shell: open = visible, closed = fully hidden ---------- */
+.dashboard-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  width: var(--sidebar-width);
+  background: var(--bg-sidebar);
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: transform var(--ease), box-shadow var(--ease), visibility 0s;
 }
 
-.dashboard-layout.collapsed .dashboard-main{
-
-    margin-left:0;
+.dashboard-layout.collapsed .dashboard-sidebar {
+  transform: translateX(-100%);
+  visibility: hidden; /* removes hidden links from tab order, after the slide finishes */
+  transition: transform var(--ease), visibility 0s linear var(--ease);
 }
 
-.dashboard-content{
+/* ---------- Main column ---------- */
+.dashboard-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+  transition: margin-left var(--ease);
+}
 
-    padding:30px;
+.dashboard-layout.collapsed .dashboard-main {
+  margin-left: 0;
+}
+
+.dashboard-content {
+  flex: 1;
+  box-sizing: border-box; /* fixes the 64px right-side overflow */
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 24px 32px 48px;
+  outline: none;
+}
+
+/* ---------- Mobile / tablet: sidebar is an overlay drawer ---------- */
+.dashboard-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+@media (max-width: 1023px) {
+  .dashboard-main,
+  .dashboard-layout.collapsed .dashboard-main {
+    margin-left: 0;
+  }
+
+  .dashboard-sidebar {
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform var(--ease), visibility 0s linear var(--ease);
+  }
+
+  .dashboard-layout.mobile-open .dashboard-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    box-shadow: var(--shadow-lg);
+    transition: transform var(--ease), visibility 0s;
+  }
+
+  .dashboard-content {
+    padding: 16px 16px 32px;
+  }
+}
+
+/* ---------- Accessibility ---------- */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--brand-600);
+  color: #fff;
+  font-size: 14px;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sidebar,
+  .dashboard-main {
+    transition: none;
+  }
 }

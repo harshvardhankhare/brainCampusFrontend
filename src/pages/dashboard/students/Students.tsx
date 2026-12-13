@@ -1,14 +1,15 @@
 import React, { useEffect, useState, ChangeEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  FaUserPlus,
-  FaEye,
-  FaMoneyBill,
-  FaUsers,
-  FaUpload,
-  FaTimes,
-  FaPlus,
-} from "react-icons/fa";
+  UserPlus,
+  Eye,
+  Banknote,
+  Users,
+  Upload,
+  X,
+  Plus,
+  ClipboardCheck,
+} from "lucide-react";
 
 import api from "../../../api/axios";
 import "./Students.css";
@@ -33,6 +34,50 @@ interface SubjectItem {
   practicalMax: string;
 }
 
+// Accepts a plain array or a Spring-style page ({ content: [...] }); anything else -> []
+// Also drops null / non-object items so .map() on the result can't crash the page.
+const toList = <T,>(payload: unknown): T[] => {
+  const list = Array.isArray(payload)
+    ? payload
+    : (payload as { content?: unknown } | null | undefined)?.content;
+
+  return Array.isArray(list)
+    ? (list.filter((item) => item && typeof item === "object") as T[])
+    : [];
+};
+
+const createSubject = (name = ""): SubjectItem => ({
+  name,
+  theoryGained: "",
+  theoryMax: "",
+  practicalGained: "",
+  practicalMax: "",
+});
+
+const createDefaultSubjects = (): SubjectItem[] =>
+  ["Math", "Science", "English", "Social"].map(createSubject);
+
+const emptyFeeForm = {
+  rollNo: "",
+  name: "",
+  year: "",
+  tuitionFee: "",
+  examFee: "",
+  busFee: "",
+  libraryFee: "",
+  sportsFee: "",
+};
+
+const emptyResultForm = () => ({
+  rollNo: "",
+  name: "",
+  class: "",
+  examType: "",
+  subjects: createDefaultSubjects(),
+});
+
+const examTypes = ["Mid-Term", "Final", "Weekly Test", "Quarterly"];
+
 const Students: React.FC = () => {
   const navigate = useNavigate();
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -55,9 +100,10 @@ const Students: React.FC = () => {
         setLoadingFilters(true);
 
         const yearsResponse = await api.get("/academic-years");
-        setAcademicYears(yearsResponse.data.data || []);
+        setAcademicYears(toList<AcademicYear>(yearsResponse.data?.data));
       } catch (err) {
         console.error("Failed to load filters:", err);
+        setAcademicYears([]);
       } finally {
         setLoadingFilters(false);
       }
@@ -80,7 +126,7 @@ const Students: React.FC = () => {
         const response = await api.get("/classes", {
           params: { academicYear: filters.year },
         });
-        if (!cancelled) setClasses(response.data.data || []);
+        if (!cancelled) setClasses(toList<SchoolClass>(response.data?.data));
       } catch (err) {
         if (!cancelled) {
           setClasses([]);
@@ -92,46 +138,14 @@ const Students: React.FC = () => {
     };
 
     fetchClasses();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [filters.year]);
 
-  const [feeForm, setFeeForm] = useState({
-    rollNo: "",
-    name: "",
-    year: "",
-    tuitionFee: "",
-    examFee: "",
-    busFee: "",
-    libraryFee: "",
-    sportsFee: "",
-  });
+  const [feeForm, setFeeForm] = useState(emptyFeeForm);
+  const [resultForm, setResultForm] = useState(emptyResultForm);
 
-  const [classFeeForm, setClassFeeForm] = useState({
-    class: "",
-    section: "",
-    year: "",
-    feeMonth: "",
-    tuitionFee: "",
-    examFee: "",
-    busFee: "",
-    libraryFee: "",
-    sportsFee: "",
-  });
-
-  const [resultForm, setResultForm] = useState({
-    rollNo: "",
-    name: "",
-    class: "",
-    examType: "",
-    subjects: [
-      { name: "Math", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-      { name: "Science", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-      { name: "English", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-      { name: "Social", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-    ] as SubjectItem[],
-  });
-
-  const examTypes = ["Mid-Term", "Final", "Weekly Test", "Quarterly"];
   const classNames = Array.from(new Set(classes.map((c) => c.name)));
 
   const sections = Array.from(
@@ -142,9 +156,9 @@ const Students: React.FC = () => {
     )
   );
 
-
   const filtersComplete =
     Boolean(filters.className) && Boolean(filters.section) && Boolean(filters.year);
+
   const handleChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
 
@@ -213,16 +227,7 @@ const Students: React.FC = () => {
     );
 
     setShowAddFeeModal(false);
-    setFeeForm({
-      rollNo: "",
-      name: "",
-      year: "",
-      tuitionFee: "",
-      examFee: "",
-      busFee: "",
-      libraryFee: "",
-      sportsFee: "",
-    });
+    setFeeForm(emptyFeeForm);
   };
 
   const handleResultChange = (
@@ -236,32 +241,25 @@ const Students: React.FC = () => {
     field: keyof SubjectItem,
     value: string
   ) => {
-    const updated = [...resultForm.subjects];
-    updated[index][field] = value;
+    const updated = resultForm.subjects.map((subject, i) =>
+      i === index ? { ...subject, [field]: value } : subject
+    );
     setResultForm({ ...resultForm, subjects: updated });
   };
 
   const addSubjectRow = () => {
     setResultForm({
       ...resultForm,
-      subjects: [
-        ...resultForm.subjects,
-        {
-          name: "",
-          theoryGained: "",
-          theoryMax: "",
-          practicalGained: "",
-          practicalMax: "",
-        },
-      ],
+      subjects: [...resultForm.subjects, createSubject()],
     });
   };
 
   const removeSubjectRow = (index: number) => {
     if (resultForm.subjects.length <= 1) return;
-    const updated = [...resultForm.subjects];
-    updated.splice(index, 1);
-    setResultForm({ ...resultForm, subjects: updated });
+    setResultForm({
+      ...resultForm,
+      subjects: resultForm.subjects.filter((_, i) => i !== index),
+    });
   };
 
   const handleSubmitResult = (e: FormEvent) => {
@@ -272,19 +270,9 @@ const Students: React.FC = () => {
     );
 
     setShowResultModal(false);
-    setResultForm({
-      rollNo: "",
-      name: "",
-      class: "",
-      examType: "",
-      subjects: [
-        { name: "Math", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-        { name: "Science", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-        { name: "English", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-        { name: "Social", theoryGained: "", theoryMax: "", practicalGained: "", practicalMax: "" },
-      ],
-    });
+    setResultForm(emptyResultForm());
   };
+
   return (
     <div className="students-page">
       {/* ===== Header ===== */}
@@ -297,26 +285,36 @@ const Students: React.FC = () => {
         </div>
 
         <div className="student-header-actions">
-          <button className="student-add-btn" onClick={handleAddStudent}>
-            <FaUserPlus /> Add Student
+          <button type="button" className="student-add-btn" onClick={handleAddStudent}>
+            <UserPlus size={16} /> Add Student
           </button>
           <button
-             className="student-action-btn student-action-btn--fee"
-              onClick={() => navigate("/dashboard/students/fees/add")}
+            type="button"
+            className="student-action-btn"
+            onClick={() => navigate("/dashboard/students/attendance-register")}
           >
-            <FaMoneyBill /> Add Fee
+            <ClipboardCheck size={16} /> Attendance Register
           </button>
           <button
-            className="student-action-btn student-action-btn--fee"
-              onClick={() => navigate("/dashboard/students/fees/add")}
+            type="button"
+            className="student-action-btn"
+            onClick={() => navigate("/dashboard/students/fees/add")}
           >
-            <FaUsers /> Class Fee
+            <Banknote size={16} /> Add Fee
           </button>
           <button
-            className="student-action-btn student-action-btn--upload"
+            type="button"
+            className="student-action-btn"
+            onClick={() => navigate("/dashboard/students/fees/add")}
+          >
+            <Users size={16} /> Class Fee
+          </button>
+          <button
+            type="button"
+            className="student-action-btn"
             onClick={() => setShowResultModal(true)}
           >
-            <FaUpload /> Upload Result
+            <Upload size={16} /> Upload Result
           </button>
         </div>
       </div>
@@ -410,8 +408,13 @@ const Students: React.FC = () => {
               Select all three filters to continue
             </span>
           )}
-          <button className="view-btn" onClick={handleViewStudents}>
-            <FaEye /> View Students
+          <button
+            type="button"
+            className="view-btn"
+            onClick={handleViewStudents}
+            disabled={!filtersComplete}
+          >
+            <Eye size={16} /> View Students
           </button>
         </div>
       </div>
@@ -431,10 +434,12 @@ const Students: React.FC = () => {
                 <p>Record fee details for a specific student</p>
               </div>
               <button
+                type="button"
                 className="modal-close-btn"
+                aria-label="Close"
                 onClick={() => setShowAddFeeModal(false)}
               >
-                <FaTimes />
+                <X size={16} />
               </button>
             </div>
 
@@ -483,7 +488,7 @@ const Students: React.FC = () => {
 
               <div className="fee-breakdown-inputs">
                 <div className="fee-breakdown-title">
-                  <FaMoneyBill /> Fee Breakdown
+                  <Banknote size={14} /> Fee Breakdown
                 </div>
 
                 <div className="form-row">
@@ -584,10 +589,12 @@ const Students: React.FC = () => {
                 <p>Enter subject-wise theory and practical marks</p>
               </div>
               <button
+                type="button"
                 className="modal-close-btn"
+                aria-label="Close"
                 onClick={() => setShowResultModal(false)}
               >
-                <FaTimes />
+                <X size={16} />
               </button>
             </div>
 
@@ -732,8 +739,9 @@ const Students: React.FC = () => {
                               onClick={() => removeSubjectRow(idx)}
                               disabled={resultForm.subjects.length <= 1}
                               title="Remove subject"
+                              aria-label="Remove subject"
                             >
-                              <FaTimes />
+                              <X size={14} />
                             </button>
                           </td>
                         </tr>
@@ -747,7 +755,7 @@ const Students: React.FC = () => {
                   className="add-subject-btn"
                   onClick={addSubjectRow}
                 >
-                  <FaPlus /> Add Subject
+                  <Plus size={14} /> Add Subject
                 </button>
               </div>
 

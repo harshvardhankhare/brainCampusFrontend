@@ -1,98 +1,144 @@
 /* =========================================================
-   theme.css - Global Design System
+   theme.css - Global Design System (BrainCampus)
    ========================================================= */
 
 :root {
   /* -------------------------------------------------------
-     1. BRAND PALETTE (7 Shades)
-     This is the actual color. If the school wants Blue, 
-     you change #6366f1 to #3b82f6 here, and the WHOLE app updates.
+     1. BRAND PALETTE - deep, slightly desaturated blue
+     Change these 9 values to re-brand the whole app.
      ------------------------------------------------------- */
-  --brand-50:  #eef2ff;
-  --brand-100: #e0e7ff;
-  --brand-200: #c7d2fe;
-  --brand-300: #a5b4fc;
-  --brand-400: #818cf8;
-  --brand-500: #6366f1;  /* Base Brand Color */
-  --brand-600: #4f46e5;  /* Hover / Active */
-  --brand-700: #4338ca;
-  --brand-800: #3730a3;
+  --brand-50:  #f0f5fb;
+  --brand-100: #dce8f6;
+  --brand-200: #b9d1ec;
+  --brand-300: #8db3df;
+  --brand-400: #5a8fcf;
+  --brand-500: #2f6fba;
+  --brand-600: #235a9c;  /* Primary */
+  --brand-700: #1c4a82;  /* Hover */
+  --brand-800: #173c68;  /* Active */
+  --brand-900: #112c4d;
 
   /* -------------------------------------------------------
-     2. NEUTRAL PALETTE (Grays/Slates)
-     Used for text, borders, backgrounds, and cards.
+     2. NEUTRAL PALETTE - cool slate
      ------------------------------------------------------- */
-  --neutral-50:  #f9fafb;
-  --neutral-100: #f3f4f6;
-  --neutral-200: #e5e7eb;
-  --neutral-300: #d1d5db;
-  --neutral-400: #9ca3af;
-  --neutral-500: #6b7280;
-  --neutral-600: #4b5563;
-  --neutral-700: #374151;
-  --neutral-800: #1f2937;
-  --neutral-900: #111827;
+  --neutral-0:   #ffffff;
+  --neutral-50:  #f8fafc;
+  --neutral-100: #f1f5f9;
+  --neutral-200: #e2e8f0;
+  --neutral-300: #cbd5e1;
+  --neutral-400: #94a3b8;
+  --neutral-500: #64748b;
+  --neutral-600: #475569;
+  --neutral-700: #334155;
+  --neutral-800: #1e293b;
+  --neutral-900: #0f172a;
 
   /* -------------------------------------------------------
-     3. SEMANTIC VARIABLES (What the UI actually uses)
+     3. STATUS COLORS (badges, alerts, attendance, fees)
      ------------------------------------------------------- */
-  
+  --success-bg: #e8f5ee;  --success-text: #166534;  --success-solid: #15803d;
+  --warning-bg: #fef4e0;  --warning-text: #92400e;  --warning-solid: #b45309;
+  --danger-bg:  #fdecea;  --danger-text:  #b42318;  --danger-solid:  #c62828;
+  --info-bg:    var(--brand-50); --info-text: var(--brand-700);
+
+  /* -------------------------------------------------------
+     4. SEMANTIC VARIABLES (what the UI actually uses)
+     ------------------------------------------------------- */
+
   /* Backgrounds */
-  --bg-app: var(--neutral-50);
-  --bg-card: #ffffff;
-  --bg-input: var(--neutral-50);
-  
+  --bg-app: var(--neutral-100);
+  --bg-card: var(--neutral-0);
+  --bg-input: var(--neutral-0);
+  --bg-sidebar: var(--brand-900);
+  --bg-hover: var(--neutral-50);
+  --bg-table-header: var(--neutral-50);
+
   /* Text */
   --text-primary: var(--neutral-900);
-  --text-secondary: var(--neutral-500);
+  --text-secondary: var(--neutral-600);
+  --text-muted: var(--neutral-500);
   --text-inverse: #ffffff;
-  
+  --text-link: var(--brand-600);
+  --text-sidebar: #c9d6e8;
+
   /* Borders */
   --border-base: var(--neutral-200);
+  --border-strong: var(--neutral-300);
   --border-focus: var(--brand-500);
+  --focus-ring: 0 0 0 3px rgba(47, 111, 186, 0.25);
 
-  /* Buttons - Primary */
-  --btn-primary-bg: linear-gradient(135deg, var(--brand-500), #8b5cf6);
-  --btn-primary-hover: linear-gradient(135deg, var(--brand-600), #7c3aed);
+  /* Buttons - Primary (solid, no gradient) */
+  --btn-primary-bg: var(--brand-600);
+  --btn-primary-hover: var(--brand-700);
+  --btn-primary-active: var(--brand-800);
   --btn-primary-text: #ffffff;
-  --btn-primary-shadow: rgba(99, 102, 241, 0.3);
 
-  /* Buttons - Secondary (Light Indigo) */
-  --btn-secondary-bg: var(--brand-50);
-  --btn-secondary-text: var(--brand-600);
-  --btn-secondary-hover: var(--brand-100);
+  /* Buttons - Secondary (outlined) */
+  --btn-secondary-bg: var(--neutral-0);
+  --btn-secondary-text: var(--neutral-700);
+  --btn-secondary-border: var(--neutral-300);
+  --btn-secondary-hover: var(--neutral-50);
 
-  /* Buttons - Danger (Red) */
-  --btn-danger-bg: #fee2e2;
-  --btn-danger-text: #dc2626;
-  --btn-danger-hover: #fecaca;
+  /* Buttons - Danger */
+  --btn-danger-bg: var(--danger-solid);
+  --btn-danger-hover: #a82020;
+  --btn-danger-text: #ffffff;
 
-  /* Buttons - Success (Green) */
-  --btn-success-bg: #10b981;
+  /* Buttons - Success */
+  --btn-success-bg: var(--success-solid);
+  --btn-success-hover: #116530;
   --btn-success-text: #ffffff;
+
+  /* Shape & elevation: subtle, not "bubbly" */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.12);
+
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 /* =========================================================
-   DARK THEME OVERRIDES
-   If the user selects "Dark Mode" in Settings, we just swap
-   the semantic variables. We DO NOT touch the brand palette.
+   DARK THEME - only semantic tokens change
    ========================================================= */
 [data-theme="dark"] {
-  /* Backgrounds */
-  --bg-app: var(--neutral-900);
-  --bg-card: var(--neutral-800);
-  --bg-input: var(--neutral-900);
-  
-  /* Text */
-  --text-primary: var(--neutral-50);
-  --text-secondary: var(--neutral-400);
-  --text-inverse: var(--neutral-900);
-  
-  /* Borders */
-  --border-base: var(--neutral-700);
+  --bg-app: #0b1220;
+  --bg-card: #121b2e;
+  --bg-input: #0f1727;
+  --bg-sidebar: #0a101c;
+  --bg-hover: #182338;
+  --bg-table-header: #162033;
 
-  /* Buttons - Secondary (Dark mode version) */
-  --btn-secondary-bg: rgba(99, 102, 241, 0.15);
-  --btn-secondary-text: var(--brand-300);
-  --btn-secondary-hover: rgba(99, 102, 241, 0.25);
+  --text-primary: #e6ebf3;
+  --text-secondary: #a3b0c4;
+  --text-muted: #7b8aa3;
+  --text-inverse: #0f172a;
+  --text-link: var(--brand-300);
+  --text-sidebar: #a3b0c4;
+
+  --border-base: #25324a;
+  --border-strong: #34445f;
+  --border-focus: var(--brand-400);
+  --focus-ring: 0 0 0 3px rgba(90, 143, 207, 0.35);
+
+  --btn-primary-bg: var(--brand-500);
+  --btn-primary-hover: var(--brand-400);
+  --btn-primary-active: var(--brand-300);
+
+  --btn-secondary-bg: transparent;
+  --btn-secondary-text: #e6ebf3;
+  --btn-secondary-border: #34445f;
+  --btn-secondary-hover: #182338;
+
+  --success-bg: rgba(34, 197, 94, 0.14);  --success-text: #86efac;
+  --warning-bg: rgba(245, 158, 11, 0.14); --warning-text: #fcd34d;
+  --danger-bg:  rgba(239, 68, 68, 0.14);  --danger-text:  #fca5a5;
+  --info-bg:    rgba(90, 143, 207, 0.16); --info-text:    var(--brand-200);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
 }

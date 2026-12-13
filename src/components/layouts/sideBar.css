@@ -1,189 +1,201 @@
-:root{
-    --sidebar-width:270px;
+/* =========================================================
+   sideBar.css (uses tokens from theme.css)
+   Position, width, background and mobile slide-in are owned
+   by .dashboard-sidebar in dashboard.css. This only styles
+   what's inside.
+   ========================================================= */
 
-    --primary:#4f46e5;
-    --primary-light:#eef2ff;
-
-    --text:#111827;
-    --text-light:#6b7280;
-
-    --border:#e5e7eb;
-
-    --bg:#ffffff;
-    --hover:#f8fafc;
-
-    --transition:.3s ease;
-}
-
-.sidebar{
-    position:fixed;
-    top:0;
-    left:0;
-
-    width:var(--sidebar-width);
-    height:100vh;
-
-    background:#fff;
-
-    border-right:1px solid var(--border);
-
-    display:flex;
-    flex-direction:column;
-
-    transition:transform var(--transition);
-
-    z-index:1000;
-
-    box-shadow:0 8px 30px rgba(0,0,0,.06);
-}
-
-.sidebar.collapsed{
-    transform:translateX(-100%);
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--text-sidebar);
+  font-family: var(--font-sans);
 }
 
 /* ---------- Header ---------- */
-
-.sidebar-header{
-
-    height:72px;
-
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-
-    padding:0 20px;
-
-    border-bottom:1px solid var(--border);
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: var(--navbar-height, 60px);
+  padding: 0 12px 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.logo{
-
-    display:flex;
-    align-items:center;
-    gap:12px;
-
-    font-size:20px;
-    font-weight:700;
-
-    color:var(--primary);
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
-.toggle-btn{
-
-    width:36px;
-    height:36px;
-
-    border:none;
-
-    background:#f3f4f6;
-
-    border-radius:10px;
-
-    cursor:pointer;
-
-    display:grid;
-    place-items:center;
-
-    transition:.2s;
+.logo-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
 }
 
-.toggle-btn:hover{
+.toggle-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-sidebar);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
 
-    background:var(--primary-light);
+.toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
 
-    color:var(--primary);
+.toggle-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-400);
 }
 
 /* ---------- Menu ---------- */
-
-.menu{
-
-    flex:1;
-
-    padding:20px 14px;
-
-    display:flex;
-    flex-direction:column;
-
-    gap:6px;
-
-    overflow-y:auto;
+.menu {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
-.menu-item{
-
-    display:flex;
-    align-items:center;
-
-    gap:14px;
-
-    padding:13px 16px;
-
-    border-radius:12px;
-
-    text-decoration:none;
-
-    color:var(--text-light);
-
-    transition:.25s;
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-sidebar);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.menu-item svg{
-
-    flex-shrink:0;
+.menu-icon {
+  flex-shrink: 0;
 }
 
-.menu-item:hover{
-
-    background:var(--hover);
-
-    color:var(--text);
+.menu-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
 }
 
-.menu-item.active{
+.menu-item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
 
-    background:var(--primary-light);
+.menu-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
 
-    color:var(--primary);
+/* Active indicator bar on the sidebar's left edge */
+.menu-item.active::before {
+  content: "";
+  position: absolute;
+  left: -12px; /* cancels the menu's horizontal padding */
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-400);
+}
 
-    font-weight:600;
+.menu-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--brand-500);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* ---------- Footer ---------- */
-
-.sidebar-footer{
-
-    padding:18px;
-
-    border-top:1px solid var(--border);
+.sidebar-footer {
+  flex-shrink: 0;
+  padding: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.user-card{
-
-    display:flex;
-    align-items:center;
-
-    gap:12px;
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
 }
 
-.user-avatar img{
-
-    width:42px;
-
-    height:42px;
-
-    border-radius:50%;
+.user-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-500);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.user-name{
-
-    font-size:14px;
-    font-weight:600;
+.user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
 }
 
-.user-role{
+.user-name {
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-    font-size:12px;
+.user-role {
+  color: var(--text-sidebar);
+  font-size: 12px;
+  text-transform: capitalize;
+  opacity: 0.8;
+}
 
-    color:#888;
+
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-item,
+  .toggle-btn {
+    transition: none;
+  }
 }
