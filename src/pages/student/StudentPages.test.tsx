@@ -42,7 +42,7 @@ describe('student portal pages', () => {
     expect(screen.getByText('₹1,200')).toBeInTheDocument();
     expect(screen.getByText('₹600')).toBeInTheDocument();
     expect(screen.getByText('Partial')).toBeInTheDocument();
-    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByText('Pending', { selector: '.student-fee-status' })).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/student-fees/student/student-1');
   });
 

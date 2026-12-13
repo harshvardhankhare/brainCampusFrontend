@@ -21,8 +21,9 @@ const formatCurrency = (amount: unknown) =>
   `₹${Number(amount || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 const StudentFees = () => {
-  const { studentDetails, studentDetailsLoading, studentDetailsError } = useSelector((state: any) => state.auth);
-  const studentId = studentDetails?.id;
+  const { user, studentDetails, studentDetailsLoading, studentDetailsError } = useSelector((state: any) => state.auth);
+  const student = studentDetails || user?.student;
+  const studentId = student?.id || student?.studentId || user?.studentId;
   const [fees, setFees] = useState<FeeRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +33,7 @@ const StudentFees = () => {
     let active = true;
     setLoading(true);
     setError("");
-    api.get(`/student-fees/student/${studentId}/my-fees`)
+    api.get(`/student-fees/student/${studentId}`)
       .then((response) => { if (active) setFees(response.data.data || []); })
       .catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Fee information is unavailable right now."); })
       .finally(() => { if (active) setLoading(false); });
@@ -41,7 +42,7 @@ const StudentFees = () => {
 
   const summary = useMemo(() => fees.reduce((totals, fee) => {
     const amount = Number(fee.amount || 0);
-    const paid = Number(fee.paidAmount || 0);
+    const paid = fee.paid === true ? amount : Number(fee.paidAmount || 0);
     const outstanding = fee.pendingAmount === undefined
       ? Math.max(amount - paid, 0)
       : Number(fee.pendingAmount || 0);
@@ -54,7 +55,7 @@ const StudentFees = () => {
   return (
     <div className="student-page">
       <div className="student-page-header"><span className="student-kicker">FEE OVERVIEW</span><h1>School fees</h1><p>See your fee records and payment progress.</p></div>
-      {studentDetailsLoading || (!studentId && !studentDetailsError) ? <div className="student-empty">Loading your student details…</div> : studentDetailsError ? (
+      {studentDetailsLoading ? <div className="student-empty">Loading your student details…</div> : studentDetailsError ? (
         <div className="student-empty"><h2>Couldn’t load your student record</h2><p>{studentDetailsError}</p></div>
       ) : !studentId ? (
         <div className="student-empty"><span className="student-empty-icon"><CreditCard size={23} /></span><h2>Fee records will show here</h2><p>Your account is not linked to a student record yet. Please contact your school office to connect it.</p></div>
@@ -67,9 +68,13 @@ const StudentFees = () => {
           </div>
           <section className="student-fee-list"><div className="student-fee-list-heading"><h2>Fee breakdown</h2><span>{fees.length} record{fees.length === 1 ? "" : "s"}</span></div>
             {fees.length === 0 ? <div className="student-fee-empty">No fee records have been added yet.</div> : <div className="student-fee-table-wrap"><table className="student-fee-table"><thead><tr><th>Fee</th><th>Academic year</th><th>Amount</th><th>Paid</th><th>Pending</th><th>Due date</th><th>Status</th></tr></thead><tbody>{fees.map((fee) => {
-              const status = String(fee.status || "PENDING").toUpperCase();
-              const statusLabel = status === "PAID" ? "Paid" : status === "PARTIALLY_PAID" ? "Partially paid" : status.replaceAll("_", " ").toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase());
-              return <tr key={fee.id}><td><strong>{fee.feeType || "School fee"}</strong>{fee.description ? <small>{fee.description}</small> : null}{fee.feeMonth ? <small>Month {fee.feeMonth}</small> : null}</td><td>{fee.academicYear || "—"}</td><td>{formatCurrency(fee.amount)}</td><td>{formatCurrency(fee.paidAmount)}</td><td>{formatCurrency(fee.pendingAmount)}</td><td>{fee.dueDate || "—"}</td><td><span className={`student-fee-status ${status === "PARTIALLY_PAID" ? "partial" : status === "PAID" ? "paid" : "pending"}`}>{statusLabel}</span></td></tr>;
+              const status = String(fee.status || (Number(fee.paidAmount || 0) > 0 ? "PARTIAL" : "PENDING")).toUpperCase();
+              const isPartial = ["PARTIAL", "PARTIALLY_PAID"].includes(status);
+              const statusLabel = status === "PAID" || fee.paid === true ? "Paid" : isPartial ? "Partial" : "Pending";
+              const feeName = fee.description || (fee.feeType === "LAB_FEE" ? "Lab fee" : fee.feeType) || "School fee";
+              const paid = fee.paid === true ? Number(fee.amount || 0) : Number(fee.paidAmount || 0);
+              const pending = fee.pendingAmount === undefined ? Math.max(Number(fee.amount || 0) - paid, 0) : Number(fee.pendingAmount || 0);
+              return <tr key={fee.id}><td><strong>{feeName}</strong>{fee.feeMonth ? <small>Month {fee.feeMonth}</small> : null}</td><td>{fee.academicYear || "—"}</td><td>{formatCurrency(fee.amount)}</td><td>{formatCurrency(paid)}</td><td>{formatCurrency(pending)}</td><td>{fee.dueDate || "—"}</td><td><span className={`student-fee-status ${isPartial ? "partial" : status === "PAID" || fee.paid === true ? "paid" : "pending"}`}>{statusLabel}</span></td></tr>;
             })}</tbody></table></div>}
           </section>
         </>
