@@ -29,6 +29,8 @@ import StudentLayout from '../components/layouts/StudentLayout';
 import StudentHome from '../pages/student/components/StudentOverview';
 import StudentProfile from '../pages/student/components/StudentProfile';
 import StudentFees from '../pages/student/components/StudentFees';
+import Attendance from '../pages/dashboard/Attendance/Attendance';
+import MonthlyAttendance from '../pages/dashboard/Attendance/MonthlyAttendance';
 const AppRoutes = () => {
   return (
     <Routes>
@@ -57,6 +59,8 @@ const AppRoutes = () => {
         <Route path="settings" element={<Settings />} />
         <Route path="finance" element={<Finance />} />
         <Route path='academics' element={<Academics/>}/>
+        <Route path='attendance' element={<Attendance/>}/>
+        <Route path='attendance/monthly' element={<MonthlyAttendance/>}/>
         <Route path='students/list' element={<StudentList/>}/>
         <Route path='students/:id' element={<StudentDetails/>}/>
         <Route path="teachers/assignments" element={<TeacherAssignments />}/>
